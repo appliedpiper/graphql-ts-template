@@ -3,3 +3,18 @@ onlyBuiltDependencies:
   - esbuild
   - mongodb-memory-server
   - unrs-resolver
+
+# /workspace is bind-mounted into the Linux dev container AND used directly on
+# the macOS host, so one node_modules serves both. Install native binaries
+# (esbuild, rolldown, swc, lightningcss, sharp) for both platforms; each tool
+# picks the matching one at runtime.
+supportedArchitectures:
+  os: [current, darwin, linux]
+  cpu: [current, arm64]
+  libc: [current, glibc]
+
+# The Mac host and the Linux container use different pnpm store paths, so an
+# install from the other side must rebuild node_modules; do it without a prompt
+# (the prompt hangs in non-interactive shells). supportedArchitectures above
+# keeps the result usable on both.
+confirmModulesPurge: false
