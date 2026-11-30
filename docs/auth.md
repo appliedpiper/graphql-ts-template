@@ -387,9 +387,9 @@ pnpm test
 npx tsc --noEmit    # not optional — see below
 ```
 
-**A green `pnpm test` does not imply a green `tsc` on this package.** The Jest
-config sets `diagnostics: false` for speed, so a test file with type errors runs
-and passes anyway. Run both.
+**A green `pnpm test` does not imply a green `tsc` on this package.** Vitest
+strips types without checking them, so a test file with type errors runs and
+passes anyway. Run both.
 
 Auth coverage lives in:
 

@@ -1,6 +1,7 @@
 import http from 'http';
 import { ApolloServer } from '@apollo/server';
 import { closeDatabaseConnection } from '@/datasources/mongo';
+import { closePostgres } from '@/datasources/postgres';
 import type { createRequestTracker } from './requestTracker';
 
 
@@ -41,6 +42,8 @@ export function createShutdownHandler({
       // 3. Close DB first (important for real workloads)
       console.log('🛑 Closing MongoDB connection...');
       await closeDatabaseConnection();
+      console.log('🛑 Closing Postgres pool...');
+      await closePostgres();
 
       // 4. Stop Apollo
       console.log('🛑 Stopping Apollo Server...');

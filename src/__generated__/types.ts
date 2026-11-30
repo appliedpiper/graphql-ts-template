@@ -63,6 +63,8 @@ export type Query = {
   order?: Maybe<Order>;
   /** Return an Array of All Orders */
   orders: Array<Order>;
+  /** All 32 NFL teams, ordered by abbreviation */
+  teams: Array<Team>;
   /** Return a Single User base on ID */
   userById?: Maybe<User>;
   /** Return a Single User base on name */
@@ -97,6 +99,15 @@ export type SeedResult = {
   __typename?: 'SeedResult';
   ordersInserted: Scalars['Int']['output'];
   usersInserted: Scalars['Int']['output'];
+};
+
+/** An NFL team, by its canonical abbreviation (LAR, JAX, WAS, ...). */
+export type Team = {
+  __typename?: 'Team';
+  /** Canonical abbreviation. Site spellings such as JAC or LA map to these. */
+  abbr: Scalars['String']['output'];
+  id: Scalars['ID']['output'];
+  name: Scalars['String']['output'];
 };
 
 /** Website Users */
@@ -200,6 +211,7 @@ export type ResolversTypes = {
   SeedInput: SeedInput;
   SeedResult: ResolverTypeWrapper<SeedResult>;
   String: ResolverTypeWrapper<Scalars['String']['output']>;
+  Team: ResolverTypeWrapper<Team>;
   User: ResolverTypeWrapper<User>;
 };
 
@@ -218,6 +230,7 @@ export type ResolversParentTypes = {
   SeedInput: SeedInput;
   SeedResult: SeedResult;
   String: Scalars['String']['output'];
+  Team: Team;
   User: User;
 };
 
@@ -244,6 +257,7 @@ export type OrderResolvers<ContextType = any, ParentType extends ResolversParent
 export type QueryResolvers<ContextType = any, ParentType extends ResolversParentTypes['Query'] = ResolversParentTypes['Query']> = {
   order?: Resolver<Maybe<ResolversTypes['Order']>, ParentType, ContextType, Partial<QueryOrderArgs>>;
   orders?: Resolver<Array<ResolversTypes['Order']>, ParentType, ContextType>;
+  teams?: Resolver<Array<ResolversTypes['Team']>, ParentType, ContextType>;
   userById?: Resolver<Maybe<ResolversTypes['User']>, ParentType, ContextType, Partial<QueryUserByIdArgs>>;
   userByName?: Resolver<Maybe<ResolversTypes['User']>, ParentType, ContextType, Partial<QueryUserByNameArgs>>;
   users?: Resolver<Array<ResolversTypes['User']>, ParentType, ContextType>;
@@ -252,6 +266,12 @@ export type QueryResolvers<ContextType = any, ParentType extends ResolversParent
 export type SeedResultResolvers<ContextType = any, ParentType extends ResolversParentTypes['SeedResult'] = ResolversParentTypes['SeedResult']> = {
   ordersInserted?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   usersInserted?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+};
+
+export type TeamResolvers<ContextType = any, ParentType extends ResolversParentTypes['Team'] = ResolversParentTypes['Team']> = {
+  abbr?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  name?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
 };
 
 export type UserResolvers<ContextType = any, ParentType extends ResolversParentTypes['User'] = ResolversParentTypes['User']> = {
@@ -269,6 +289,7 @@ export type Resolvers<ContextType = any> = {
   Order?: OrderResolvers<ContextType>;
   Query?: QueryResolvers<ContextType>;
   SeedResult?: SeedResultResolvers<ContextType>;
+  Team?: TeamResolvers<ContextType>;
   User?: UserResolvers<ContextType>;
 };
 

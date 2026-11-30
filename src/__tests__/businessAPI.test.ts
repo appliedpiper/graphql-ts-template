@@ -46,7 +46,11 @@ beforeEach(async () => {
 //      Mock Context
 // ////////////////////////////////////////////
 const createTestContext = (): Context => ({
-  dataSources: { businessAPI: collections },
+  dataSources: {
+    businessAPI: collections,
+    // These Mongo resolvers never touch Postgres.
+    fantasy: { asUser: () => Promise.reject(new Error('Mongo tests must not use Postgres')) },
+  },
   cache: {
     get: async () => undefined,
     set: async () => {},

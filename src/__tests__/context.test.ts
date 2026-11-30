@@ -1,15 +1,17 @@
+import type { MockInstance } from 'vitest';
 import type { KeyValueCache } from '@apollo/utils.keyvaluecache';
 
 import { createContext, type RequestLike } from '@/context/context';
 import type { SessionIdentity, SessionVerifier } from '@/lib/auth/verifySession';
+import type { AnyDb } from '@fantasy/db';
 
 // The context opens a Mongo connection, which is irrelevant to what is under
 // test here and would need a real database. Mocked so these tests stay pure —
 // see the arm64 mongodb-memory-server note in PROGRESS.md for why that matters.
-const order: string[] = [];
+const { order } = vi.hoisted(() => ({ order: [] as string[] }));
 
-jest.mock('@/datasources/mongo', () => ({
-  initMongo: jest.fn().mockImplementation(async () => {
+vi.mock('@/datasources/mongo', () => ({
+  initMongo: vi.fn().mockImplementation(async () => {
     order.push('initMongo');
     return { users: {}, orders: {} };
   }),
@@ -18,11 +20,11 @@ jest.mock('@/datasources/mongo', () => ({
 // The context warns (server-side only) when a header is present but unusable.
 // Silenced here so the suite output stays readable; asserted explicitly in the
 // "diagnostics" block at the bottom.
-let warn: jest.SpyInstance;
+let warn: MockInstance<typeof console.warn>;
 
 beforeEach(() => {
   order.length = 0;
-  warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
 
 afterEach(() => {
@@ -36,6 +38,13 @@ const cache = {
 } as KeyValueCache<string>;
 
 const ADMIN: SessionIdentity = { userId: 'user_admin', role: 'admin' };
+
+// Building the context must not run a Postgres query, so any access throws.
+const fantasyDb = new Proxy({}, {
+  get() {
+    throw new Error('createContext touched Postgres');
+  },
+}) as AnyDb;
 
 // Records what it was handed so the tests can assert the context verified the
 // token it actually received, not some other string.
@@ -61,6 +70,7 @@ describe('createContext — extracts and verifies the caller', () => {
       cache,
       req: request({ authorization: 'Bearer the-token' }),
       verifySession: verify,
+      fantasyDb,
     });
 
     expect(calls).toEqual(['the-token']);
@@ -74,6 +84,7 @@ describe('createContext — extracts and verifies the caller', () => {
       cache,
       req: request({ authorization: 'Bearer t' }),
       verifySession: verify,
+      fantasyDb,
     });
 
     expect(ctx.dataSources.businessAPI).toBeDefined();
@@ -91,6 +102,7 @@ describe('createContext — extracts and verifies the caller', () => {
       cache,
       req: request({ authorization: 'Bearer t' }),
       verifySession: verify,
+      fantasyDb,
     });
 
     expect(order).toEqual(['verifySession', 'initMongo']);
@@ -103,6 +115,7 @@ describe('createContext — extracts and verifies the caller', () => {
       cache,
       req: request({ authorization: 'Bearer t' }),
       verifySession: verify,
+      fantasyDb,
     });
 
     expect(ctx.auth).toEqual({ userId: 'user_1', role: undefined });
@@ -117,6 +130,7 @@ describe('createContext — unauthenticated requests', () => {
       cache,
       req: request(),
       verifySession: verify,
+      fantasyDb,
     });
 
     expect(ctx.auth).toBeNull();
@@ -137,6 +151,7 @@ describe('createContext — unauthenticated requests', () => {
       cache,
       req: request({ authorization: header }),
       verifySession: verify,
+      fantasyDb,
     });
 
     expect(ctx.auth).toBeNull();
@@ -152,6 +167,7 @@ describe('createContext — unauthenticated requests', () => {
       cache,
       req: request({ authorization: 'Bearer forged' }),
       verifySession: verify,
+      fantasyDb,
     });
 
     expect(calls).toEqual(['forged']);
@@ -165,6 +181,7 @@ describe('createContext — unauthenticated requests', () => {
       cache,
       req: request({ authorization: ['Bearer one', 'Bearer two'] }),
       verifySession: verify,
+      fantasyDb,
     });
 
     expect(ctx.auth).toBeNull();
@@ -187,6 +204,7 @@ describe('createContext — explains auth failures in the server log', () => {
       cache,
       req: request({ authorization: 'Bearer: some.jwt.value' }),
       verifySession: verify,
+      fantasyDb,
     });
 
     expect(warn).toHaveBeenCalledTimes(1);
@@ -202,6 +220,7 @@ describe('createContext — explains auth failures in the server log', () => {
       cache,
       req: request({ authorization: 'Bearer: x' }),
       verifySession: verify,
+      fantasyDb,
     });
 
     expect(String(warn.mock.calls[0][0])).toContain('Bearer <token>');
@@ -214,6 +233,7 @@ describe('createContext — explains auth failures in the server log', () => {
       cache,
       req: request({ authorization: 'Bearer expired.or.forged' }),
       verifySession: verify,
+      fantasyDb,
     });
 
     expect(warn).toHaveBeenCalledTimes(1);
@@ -233,6 +253,7 @@ describe('createContext — explains auth failures in the server log', () => {
       cache,
       req: request({ authorization: `Bearer ${secretish}` }),
       verifySession: verify,
+      fantasyDb,
     });
 
     const logged = warn.mock.calls.flat().map(String).join(' ');
@@ -245,7 +266,7 @@ describe('createContext — explains auth failures in the server log', () => {
     // it must not produce log noise on every hit.
     const { verify } = fakeVerifier(ADMIN);
 
-    await createContext({ cache, req: request(), verifySession: verify });
+    await createContext({ cache, req: request(), verifySession: verify, fantasyDb });
 
     expect(warn).not.toHaveBeenCalled();
   });
@@ -257,6 +278,7 @@ describe('createContext — explains auth failures in the server log', () => {
       cache,
       req: request({ authorization: 'Bearer good.token' }),
       verifySession: verify,
+      fantasyDb,
     });
 
     expect(warn).not.toHaveBeenCalled();

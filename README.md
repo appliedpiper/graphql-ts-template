@@ -28,10 +28,19 @@ A standalone GraphQL server template built with **TypeScript**, **MongoDB**, and
   authorization and default-deny for new fields — see
   [Authentication](#authentication)
 - Seed data mutations for users and orders (admin-only, non-production)
-- Jest tests for resolvers, database operations, and authorization
+- Vitest tests for resolvers, database operations, and authorization
+- **Postgres (fantasy data)** alongside MongoDB: `@fantasy/db` (Drizzle) with row-level security, so every query runs as the signed-in Clerk user (see below)
 - Containerized GraphQL Production and Development builds
 
 ---
+
+## Postgres (fantasy data)
+
+The fantasy DFS data lives in Postgres, defined in `../packages/db` (`@fantasy/db`: Drizzle schema, migrations, row-level security). MongoDB stays as the template's working reference example (users/orders).
+
+- **Connection:** `DATABASE_URL` is required. The pool is created once at startup (`src/datasources/postgres.ts`) and passed into the context.
+- **Every query runs as the caller.** Resolvers get `dataSources.fantasy.asUser(tx => ...)`, which runs inside a transaction as the restricted `app_user` role with the caller's Clerk user ID. Postgres then limits builds, lineups, contests and simulations to the caller's own rows, and makes shared data (players, slates, projections) read-only. A resolver can't leak another user's data even if it forgets a `WHERE` clause. There is deliberately no unrestricted handle.
+- **New fields** go in `src/schema/fantasy/` (`typeDefs.graphql` + `resolvers.ts`), with a policy entry in `src/resolvers/resolvers.ts`. After a schema change: `pnpm generate` here, then `corepack pnpm --filter @fantasy/contract generate` from `app/` for the web app's types.
 
 ## Authentication
 
@@ -99,15 +108,17 @@ pnpm install
 ```
 
 4. **Configure Environment Variables**
-Update the .env file in the project root to specify the MongoDB URI, Database Name, GraphQL Port, and the Clerk secret key used to verify session tokens
+In the fantasy-dfs project, environment variables live in the **one `app/.env`** (template: `../.env.example`). `src/lib/env.ts` loads it first, then any `.env` here as an optional fallback (gitignored; `.env.example` documents the keys for standalone use). A value already set in the shell or by docker compose always wins.
+
+Only two keys are required; the rest default for local development:
 ```
-DOTENV_CONFIG_QUIET=true
+CLERK_SECRET_KEY=sk_test_...   # Clerk dashboard -> your application -> Settings -> API keys -> "View Clerk API keys"
+DATABASE_URL=postgres://...    # Postgres for the fantasy data
+# optional, defaults shown:
 GQL_PORT=4000
-#Replace the MONGO_URI with your MongoDB connection string
+PUBLIC_URL=http://localhost
 MONGO_URI=mongodb://localhost:27017
-DB_NAME=gql_template
-#Copy from frontend/.env.local — both must be the same Clerk instance
-CLERK_SECRET_KEY=sk_test_...
+DB_NAME=graphql_template
 ```
 `CLERK_SECRET_KEY` is **required**: the server refuses to boot without it rather than starting with token verification silently disabled. Never commit, log, or echo it.
 
@@ -183,22 +194,18 @@ src/
 │ │ ├─ resolvers.ts
 ```
 9.  **Testing**
-JEST is configured for Typescript.  Example test cases are located in /src/__tests__/*.test.ts.  Tests and coverage report can be executed by running:
+Vitest runs the TypeScript tests in `src/__tests__/*.test.ts`:
 
 ```bash
 pnpm test
 npx tsc --noEmit    # run both — see below
 ```
 
-**A passing `pnpm test` does not mean the types are sound.** The Jest config sets `diagnostics: false` for speed, so a test file with type errors still runs and passes. Run `npx tsc --noEmit` as well.
+**A passing `pnpm test` does not mean the types are sound.** Vitest strips types without checking them, so a test file with type errors still runs and passes. Run `npx tsc --noEmit` as well.
 
-**On arm64**, `mongodb-memory-server` cannot start — it resolves the platform as `linux-aarch64-debian12`, which MongoDB publishes no build for, and the database-backed tests all fail with a `DownloadError` before any assertion runs. Override it:
+**On arm64 Linux**, MongoDB publishes no `mongod` build for Debian 12, so `mongodb-memory-server` can't download one. `src/__tests__/setup/vitest.setup.ts` sets `MONGOMS_DISTRO=ubuntu-22.04` automatically on linux/arm64 (the dotted form is required). macOS and x86 Linux use the default download.
 
-```bash
-MONGOMS_DISTRO=ubuntu-22.04 MONGOMS_VERSION=8.0.4 pnpm test
-```
-
-The distro needs the dotted form (`ubuntu-22.04`, not `ubuntu2204`). This is not pinned in `package.json` because the default detection is correct on x86.
+Postgres-backed tests use `freshDb()` from `@fantasy/db/testing`, a fully migrated in-memory Postgres (PGlite). They need no database server, and the setup file closes each instance after its test.
 
 10. **Docker**
 To improve the deployment process I included a Dockerfile and docker-compose.yml to fully containerize a production or development environments.  

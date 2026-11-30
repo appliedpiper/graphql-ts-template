@@ -1,5 +1,7 @@
 import { initMongo } from "@/datasources/mongo";
 import type { MongoCollections } from "@/datasources/mongo";
+import { fantasyDataSource, type FantasyDataSource } from "@/datasources/postgres";
+import type { AnyDb } from "@fantasy/db";
 import type { KeyValueCache } from "@apollo/utils.keyvaluecache";  // Apollo cache type
 
 import { bearerToken } from "@/lib/auth/bearer";
@@ -9,6 +11,8 @@ import type { SessionIdentity, SessionVerifier } from "@/lib/auth/verifySession"
 // Then Add DataSources to the context
 export type DataSources = {
   businessAPI: MongoCollections;
+  /** Postgres fantasy data; every query runs as the caller (see datasources/postgres.ts). */
+  fantasy: FantasyDataSource;
   // Add Future data sources here:
   // mariaDB: MariaDbDataSource;
 };
@@ -42,8 +46,11 @@ export async function createContext({
   cache,
   req,
   verifySession,
+  fantasyDb,
 }: {
   cache: KeyValueCache<string>;
+  /** The process-wide Postgres handle (initPostgres); tests inject PGlite. */
+  fantasyDb: AnyDb;
   req: RequestLike;
   /**
    * Injected so tests supply a fake. The server entry point passes the real
@@ -100,6 +107,8 @@ export async function createContext({
   return {
     dataSources: {
       businessAPI: businessCollections,
+      // Building this runs no query; it only binds the verified identity.
+      fantasy: fantasyDataSource(fantasyDb, auth),
       // mariaDB,
     },
     cache,

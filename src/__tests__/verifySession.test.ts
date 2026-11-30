@@ -4,13 +4,13 @@ import { createSessionVerifier } from '@/lib/auth/verifySession';
 // here and nowhere else. What is under test is the reduction of Clerk's claims
 // to a SessionIdentity, and — more importantly — that a throw becomes `null`
 // rather than escaping into the context.
-jest.mock('@clerk/backend', () => ({
-  verifyToken: jest.fn(),
+vi.mock('@clerk/backend', () => ({
+  verifyToken: vi.fn(),
 }));
 
 import { verifyToken } from '@clerk/backend';
 
-const mockVerifyToken = verifyToken as jest.MockedFunction<typeof verifyToken>;
+const mockVerifyToken = vi.mocked(verifyToken);
 
 const SECRET = 'sk_test_not_a_real_key';
 

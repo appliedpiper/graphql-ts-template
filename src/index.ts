@@ -10,6 +10,7 @@ import http from 'http';
 import { typeDefs } from '@/schema/typeDefs';
 import { resolvers } from '@resolvers/resolvers';
 import { createContext } from '@/context/context';
+import { initPostgres } from '@/datasources/postgres';
 import { createSessionVerifier } from '@/lib/auth/verifySession';
 import { createShutdownHandler } from '@/server/shutdown';
 import { createRequestTracker } from '@/server/requestTracker';
@@ -32,6 +33,9 @@ const port = env.GQL_PORT ? parseInt(env.GQL_PORT, 10) : 4000;
 // Built once at startup so the Clerk SDK's JWKS cache is shared across
 // requests rather than refetched per request.
 const verifySession = createSessionVerifier(env.CLERK_SECRET_KEY);
+
+// One Postgres pool for the process (fantasy data). Mongo keeps its own client.
+const fantasyDb = initPostgres(env.DATABASE_URL);
 
 async function startServer() {
   const app = express();
@@ -58,7 +62,7 @@ async function startServer() {
       // bearer token off it and verifies the caller. Dropping it here would
       // silently make every request anonymous.
       context: async ({ req }) =>
-        createContext({ cache: server.cache, req, verifySession }),
+        createContext({ cache: server.cache, req, verifySession, fantasyDb }),
     })
   );
 

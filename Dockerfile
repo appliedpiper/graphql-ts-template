@@ -15,7 +15,7 @@ RUN apk add --no-cache python3 make g++
 COPY package.json pnpm-lock.yaml* ./
 
 # Install @types where Typescript can find them
-RUN pnpm install -D @types/node @types/jest --shamefully-hoist
+RUN pnpm install -D @types/node --shamefully-hoist
 # Install Dependencies 
 RUN pnpm install --frozen-lockfile
 

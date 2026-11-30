@@ -16,7 +16,7 @@
     "target": "es2022",
     "moduleResolution": "bundler",
     "lib": ["esnext", "DOM"],
-    "types": ["node", "jest"],
+    "types": ["node", "vitest/globals"],
 
     // Other Outputs
     "sourceMap": true,
@@ -44,5 +44,5 @@
   },
   "files": ["src/types/graphql.d.ts"],
   "include": ["src/**/*.ts", "__tests__/**/*.ts", "src/contract.ts"],
-  "exclude": ["node_modules", "dist", "codegen.ts"]
+  "exclude": ["node_modules", "dist", "codegen.ts", "vitest.config.ts"]
 }

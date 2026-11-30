@@ -1,6 +1,7 @@
 import type { Resolvers } from "@/__generated__/types";
 import { mutationResolvers } from "@resolvers/mutations";
 import { queryResolvers } from "@resolvers/queries";
+import { fantasyQueryResolvers } from "@/schema/fantasy/resolvers";
 import { userResolvers } from "@resolvers/users";
 import { withAuth, type FieldPolicy } from "@/lib/auth/withAuth";
 import { DateScalar } from "@scalars/DateScalar";
@@ -25,7 +26,14 @@ import { Email } from "@scalars/EmailScalar";
 // account can read every record. That is a known and separate gap; see
 // PROGRESS.md. Do not read this table as "customer data is isolated".
 
-const queryPolicy: Record<keyof typeof queryResolvers, FieldPolicy> = {
+// Mongo reference example (queryResolvers) + Postgres fantasy data.
+const allQueryResolvers = { ...queryResolvers, ...fantasyQueryResolvers };
+
+const queryPolicy: Record<keyof typeof allQueryResolvers, FieldPolicy> = {
+  // Postgres. Rows are also scoped per user by row-level security; see
+  // src/datasources/postgres.ts.
+  teams: 'user',
+  // Mongo reference example
   users: 'user',
   userById: 'user',
   userByName: 'user',
@@ -43,7 +51,7 @@ const mutationPolicy: Record<keyof typeof mutationResolvers, FieldPolicy> = {
 export const resolvers: Resolvers = {
   Email,
   Date: DateScalar,
-  Query: withAuth(queryResolvers, queryPolicy, 'Query'),
+  Query: withAuth(allQueryResolvers, queryPolicy, 'Query'),
   Mutation: withAuth(mutationResolvers, mutationPolicy, 'Mutation'),
 
   // Field resolvers are deliberately NOT wrapped. `User.orders` is only

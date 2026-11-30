@@ -8,7 +8,7 @@ This is the instruction file for the GraphQL TypeScript template project. It pro
   - Unit tests should focus on core functionality and edge cases.
 
 ### Testing
-- Use Jest for unit testing and integration testing.
+- Use Vitest for unit testing and integration testing.
 - Write tests for all new features and bug fixes.
 - Aim for high test coverage, but prioritize meaningful tests over coverage percentage. 
 

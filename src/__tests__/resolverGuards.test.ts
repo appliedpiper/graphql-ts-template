@@ -24,7 +24,13 @@ const explodingDataSources = {
       throw new Error('a refused request reached the orders collection');
     },
   },
+  // Postgres (fantasy data): same trap, for the fields served from it.
+  get fantasy() {
+    throw new Error('a refused request reached the fantasy Postgres data source');
+  },
 } as never;
+
+const REACHED_DATA = /reached the (users collection|orders collection|fantasy Postgres data source)/;
 
 function contextFor(auth: unknown) {
   return { ...(auth as object), dataSources: explodingDataSources, cache: {} } as never;
@@ -82,7 +88,7 @@ describe('the composed resolver map refuses every unauthenticated request', () =
           contextFor(anonymous),
         );
 
-        expect(error.message).not.toMatch(/reached the (users|orders) collection/);
+        expect(error.message).not.toMatch(REACHED_DATA);
       });
     });
   }
@@ -100,7 +106,7 @@ describe('query policy — any verified session may read', () => {
     const error = await errorFrom((resolvers.Query as Record<string, unknown>)[field], contextFor(signedIn));
 
     expect(error).not.toBeInstanceOf(GraphQLError);
-    expect(error.message).toMatch(/reached the (users|orders) collection/);
+    expect(error.message).toMatch(REACHED_DATA);
   });
 });
 
@@ -190,7 +196,7 @@ describe('withAuth — guarding behaviour', () => {
   const noop = () => 'ok';
 
   it('passes parent, args, context and info through unchanged', () => {
-    const spy = jest.fn().mockReturnValue('ok');
+    const spy = vi.fn().mockReturnValue('ok');
     const wrapped = withAuth({ a: spy }, { a: 'user' }, 'Query');
     const info = { fieldName: 'a' };
 
@@ -206,7 +212,7 @@ describe('withAuth — guarding behaviour', () => {
   });
 
   it('does not call the resolver at all when the guard refuses', () => {
-    const spy = jest.fn();
+    const spy = vi.fn();
     const wrapped = withAuth({ a: spy }, { a: 'admin' }, 'Query');
 
     expect(() => call((wrapped as Record<string, unknown>).a, signedIn)).toThrow(GraphQLError);

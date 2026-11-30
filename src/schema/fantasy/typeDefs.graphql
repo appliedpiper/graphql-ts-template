@@ -1,0 +1,14 @@
+# Fantasy DFS data, served from Postgres (app/packages/db).
+
+"An NFL team, by its canonical abbreviation (LAR, JAX, WAS, ...)."
+type Team {
+  id: ID!
+  "Canonical abbreviation. Site spellings such as JAC or LA map to these."
+  abbr: String!
+  name: String!
+}
+
+extend type Query {
+  "All 32 NFL teams, ordered by abbreviation"
+  teams: [Team!]!
+}
