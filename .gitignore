@@ -2,7 +2,10 @@ node_modules/
 coverage/
 dist/
 .pnpm-store/
-# Ignore Local environment variables
-.env.local
+# Ignore environment files (secrets). The fantasy-dfs app uses the one app/.env;
+# .env.example documents the variables.
+.env
+.env.*
+!.env.example
 *.log
 .DS_Store
